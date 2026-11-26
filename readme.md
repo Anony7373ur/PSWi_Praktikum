@@ -1,4 +1,4 @@
-LAPORAN PRAKTIKUM PENGEMBANGAN SITUS WEB: CRUD dan Pemulihan State Web Storage
+LAPORAN PRAKTIKUM PENGEMBANGAN SITUS WEB: Debugging, Audit Kualitas, dan Deployment Statis
 
 Nama    : Gabriel Christian Ronaldo Panjaitan
 NIM:    : 41426009
@@ -8,95 +8,69 @@ Laporan:
 
 Penggunaan AI: *Saya tidak pernah memakai AI*
 
-Tujuan: Ini untuk melatih dan belajar koding tentang penyimpanan data sementara di peramban menggunakan localStorage agar data peserta tidak hilang saat halaman dimuat ulang, cara membaca dan memeriksa keaslian data JSON dari penyimpanan lokal memakai blok try dan catch, membuat fungsi perubahan nama peserta berdasarkan nomor identitas, serta menangani keadaan data lokal yang rusak tanpa menghapus kunci milik aplikasi lain.
+Tujuan: Ini untuk melatih dan belajar koding tentang cara mencari error dan memantau perubahan data memakai debugger dan breakpoint di devtool, memeriksa keamanan dasar serta aksesibilitas halaman web, mengukur baseline kualitas dan performa dengan Lighthouse, serta menyiapkan web statis agar siap di deploy ke hosting.
 
-Asumsi sebelum menguji pada praktikum ini adalah bahwa saya mengira data yang sudah disimpan ke localStorage pasti selalu aman dan bisa langsung dipakai saat halaman dimuat ulang tanpa perlu diperiksa lagi, tetapi setelah praktikum ini saya belajar bahwa isi localStorage bisa saja rusak atau diubah manual sehingga harus diperiksa dulu bentuk dan tipe datanya memakai JSON.parse(raw) dan Array.isArray(data) di dalam blok try dan catch, serta fungsi simpan() harus dipanggil setiap kali data ditambah, diubah, atau dihapus.
+Asumsi sebelum menguji di modul dan praktikum ini adalah bahwa saya mengira jika fitur tambah, edit, dan hapus sudah berjalan lancar di web maka aplikasi sudah siap di deploy tanpa perlu dicek lagi, tetapi setelah praktikum ini saya belajar bahwa alur perubahan state perlu dipantau lewat breakpoint debugger, tampilan wajib diuji memakai keyboard dan teks mirip tag HTML agar aman serta ramah pengguna, performa web perlu diukur kondisi sebelum dan sesudahnya dengan Lighthouse, dan data localStorage pada hosting memiliki storage origin yang terpisah dari localhost.
 
---MENYIAPKAN STATE--
-const KEY = "pswi.peserta.v1";
-function simpan() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(peserta));
-  } catch (error) {
-    pesan.textContent = "Gagal menyimpan data ke penyimpanan lokal.";
-  }
-}
-Tindakan: Memindahkan kode ini ke main.js
-Hasil nyata: Saat saya menambah peserta baru atau menghapus peserta yang ada, fungsi simpan() langsung menyimpan perubahan ke kunci "pswi.peserta.v1" di bagian Local Storage pada devtool. Data yang tersimpan terlihat berbentuk teks JSON yang rapi sesuai isi daftar terkini dan tidak mengganggu kunci penyimpanan lain yang ada di peramban.
-Bukti: tampilan isi kunci "pswi.peserta.v1" pada bagian Application dan Local Storage di dev tool (screenshot Halaman web dan Local storage & application)
+--REGRESI DENGAN DEBUGGER--
+peserta = peserta.filter(p => p.id !== id);
+Tindakan: memeriksa apakah kode ini sudah ada di main.js
+Hasil nyata: Ketika tombol hapus atau simpan diklik, eksekusi kode berhenti tepat di baris breakpoint sehingga saya bisa melihat nilai id yang dipilih dan isi array peserta sebelum dan sesudah proses filter atau update dijalankan. Saat diuji dengan input spasi saja, validasi trim() menolak input tersebut sehingga state tidak berubah, sedangkan saat semua data dihapus hingga array kosong, tampilan daftar bersih dan pesan status tampil sesuai kondisi data.
+Bukti: tampilan eksekusi yang berhenti pada breakpoint di tab Sources devtool beserta isi variabel id dan array peserta yang terpantau. (Screenshot breakpoint, uji spasi dan uji array kosong)
 
---MEMBACA DAN MEMVALIDASI--
-try {
-  const raw = localStorage.getItem(KEY);
-  if (raw !== null) {
-    const data = JSON.parse(raw);
-    if (!Array.isArray(data) || !data.every(p =>
-      Number.isInteger(p.id) && p.id > 0 && typeof p.nama === "string")) {
-      throw new Error("Data peserta tidak sesuai");
-    }
-    peserta = data;
-  }
-} catch (error) {
-  peserta = [];
-  pesan.textContent = "Data lokal bermasalah. Periksa atau atur ulang kunci latihan.";
-}
-Tindakan: Memindahkan kode ini ke main.js 
-Hasil nyata: Ketika data di localStorage betul, setelah halaman dimuat ulang seluruh daftar peserta lama langsung dipulihkan dan tampil kembali di layar tanpa hilang. Ketika isi kunci sengaja dibuat tidak sesuai seperti id bernilai negatif atau nama bernilai angka, pemeriksaan melempar kesalahan dan masuk ke blok catch sehingga daftar dikosongkan dan pesan "Data lokal bermasalah. Periksa atau atur ulang kunci latihan." tampil jelas di halaman tanpa tertimpa pesan kosong dari fungsi render().
-Bukti: tampilan daftar peserta yang tetap ada setelah halaman dimuat ulang dan tampilan pesan peringatan (screenshot data lokal bermasalah dan nama harus diisi)
+--KEAMANAN DAN AKSESIBILITAS--
+li.textContent = p.nama;
+Tindakan: memeriksa apakah kode ini sudah ada di main.js
+Hasil nyata: Nama percobaan "<b>Rina</b>" tampil di daftar web sebagai teks literal biasa lengkap dengan tanda kurungnya dan tidak membuat elemen huruf tebal baru di tab Elements karena memakai properti textContent. Saat diuji tanpa mouse menggunakan tombol Tab dan Shift+Tab, urutan fokus berpindah rapi dari kotak input nama, tombol Simpan nama, tombol Reset data latihan, hingga tombol edit dan hapus di setiap baris, dan tombol Enter berfungsi dengan baik tanpa menyimpan data rahasia atau password apa pun di localStorage.
+Bukti: tampilan teks literal "<b>Rina</b>" di halaman web dan tab Elements devtool serta indikator fokus keyboard saat navigasi. (Screenshot uji elemen html dan fokus)
 
---ID DAN UPDATE--
-let berikutnya = Math.max(0, ...peserta.map(p => p.id)) + 1;
-function ubahNama(id, nama) {
-  const bersih = nama.trim();
-  if (!bersih) return false;
-  peserta = peserta.map(p => p.id === id ? { ...p, nama: bersih } : p);
-  simpan();
-  render();
-  return true;
-}
-Tindakan: Memindahkan kode ini ke main.js
-Hasil nyata: Setelah data lama dipulihkan dan saya memanggil ubahNama(1, "Rina Sari") pada bagian Console, nama peserta bernomor identitas 1 langsung berubah di tampilan maupun di penyimpanan lokal. Ketika saya menambah peserta baru lagi, nomor identitas lanjutannya tetap berurutan dan tidak mengulang angka lama yang sudah terpakai, serta setelah halaman dimuat ulang nama yang sudah diubah tetap tersimpan dengan benar.
-Bukti: hasil perubahan nama peserta pada tampilan halaman dan isi localStorage (screenshot local storage dan halaman web)
+--BASELINE KUALITAS--
+// Catatan run Lighthouse:
+// Browser: Chrome Desktop, Mode: Navigation, Viewport: Mobile, Throttling: Simulated, Waktu: 2026
+Tindakan: Menjalankan audit Lighthouse pada halaman web melalui devtool browser dan mencatat kondisi pengujian meliputi jenis browser, mode, viewport, throttling, serta waktu pengukuran sebagai nilai baseline awal, lalu memperbaiki tata letak serta ukuran ruang elemen agar tidak terjadi pergeseran tampilan dan mengukur ulang dengan kondisi yang sama, serta membedakan metrik TBT dengan INP lapangan.
+Hasil nyata: Hasil pengukuran baseline awal menunjukkan skor aksesibilitas, praktik terbaik, dan SEO sudah tinggi, namun masih ada catatan pada bagian tata letak dan ukuran teks tombol agar lebih nyaman. Setelah memperbaiki aturan ukuran serta jarak elemen di file style.css dan menjalankan ulang Lighthouse dengan kondisi yang sama persis, skor kualitas meningkat dibanding sebelum perbaikan, dan saya memahami bahwa nilai TBT pada Lighthouse adalah hasil simulasi saat halaman dimuat sedangkan INP adalah pengukuran respons interaksi nyata pengguna di lapangan.
+Bukti: laporan skor audit Lighthouse sebelum dan sesudah perbaikan beserta catatan kondisi pengukuran di devtool browser. (Screenshot viewport, throttling, lighthouse, dan uji spasi.)
 
---RUSAK DAN RESET TERARAH--
-localStorage.setItem("pswi.peserta.v1", "bukan-json");
-localStorage.removeItem("pswi.peserta.v1");
-Tindakan: Memindahkan kode ini ke main.js
-Hasil nyata: Saat nilai kunci diisi "bukan-json" lalu halaman dimuat ulang, fungsi JSON.parse(raw) gagal membaca teks tersebut dan masuk ke blok catch sehingga muncul pesan "Data lokal bermasalah. Periksa atau atur ulang kunci latihan." sementara isi data rusak di bagian Application masih tetap ada untuk diperiksa sampai saya menjalankan localStorage.removeItem("pswi.peserta.v1") yang hanya menghapus kunci latihan tanpa menyentuh kunci lain. Batasan yang ditemukan adalah penyimpanan lokal ini bekerja pada satu tab peramban saja, sehingga jika halaman dibuka pada dua tab bersamaan lalu data diubah di tab pertama, tampilan di tab kedua tidak ikut berubah sebelum dimuat ulang.
-Bukti: tampilan pesan peringatan dan kondisi bagian Application setelah hanya kunci latihan yang dihapus. Tangkapan layar uji data rusak dan penghapusan kunci terarah. (screenshot uji tidak bisa angka, data lokal bermasalah, dan local storage)
+--KESIAPAN DEPLOYMENT--
+// Checklist kesiapan hosting:
+// HTTPS, path relatif, penulisan huruf besar kecil file, module, Fetch, dan storage origin terpisah
+Tindakan: Memeriksa seluruh checklist kesiapan deployment pada proyek di server lokal mulai dari penggunaan path relatif seperti "./main.js" dan "./style.css", kesesuaian huruf besar dan kecil nama file, memastikan tidak ada data pribadi atau rahasia di dalam kode, melengkapi isi README dan pernyataan penggunaan AI, serta mencatat perbedaan storage origin antara layanan hosting dan localhost.
+Hasil nyata: Seluruh file proyek sudah memakai path relatif dan nama file huruf kecil semua sehingga aman dari error 404 saat dipindahkan ke server hosting berbasis Linux yang peka terhadap huruf besar dan kecil, serta tidak ada data pribadi mahasiswa atau kunci rahasia yang ikut tersimpan. Karena belum ada izin publish ke hosting publik, kesiapan situs ditunjukkan lewat server lokal dan dicatat bahwa data localStorage pada domain hosting nantinya memiliki storage origin yang terpisah dari localhost sehingga data latihan di localhost tidak otomatis muncul di web hasil deploy.
+Bukti: tampilan web yang berjalan bersih tanpa error di console devtool pada server lokal serta daftar file proyek yang siap diarsipkan. 
 
 == AUDIT KESELURUHAN ==
 Kasus:
 
-1. Tambah lalu muat ulang -- harapan: Data ada -- hasil nyatanya: saat peserta baru ditambahkan lewat formulir lalu halaman dimuat ulang, data peserta tersebut tetap tersimpan di kunci "pswi.peserta.v1" dan tampil kembali di daftar halaman
+1. Regresi CRUD -- harapan: Semua fungsi tetap benar -- hasil nyatanya: saat fitur tambah peserta, edit nama, hapus item, muat ulang halaman, dan reset data diuji satu per satu sambil dipantau lewat dev  tool, seluruh fungsi berjalan sesuai harapan dan state di localStorage tetap konsisten
 
 
-2. Ubah nama lalu muat ulang -- harapan: Nama berubah -- hasil nyatanya: saat fungsi ubahNama(id, nama) dijalankan untuk mengganti nama peserta lalu halaman dimuat ulang, nama baru tetap tersimpan di localStorage dan tampil menggantikan nama lama
-
-3. Hapus data lalu muat ulang -- harapan: Data hilang -- hasil nyatanya: saat tombol hapus pada salah satu peserta diklik lalu halaman dimuat ulang, peserta tersebut benar-benar hilang dari localStorage maupun daftar tampilan
+2. Nama markup -- harapan: Teks literal -- hasil nyatanya: saat nama peserta diisi teks berisi tag seperti "<b>Gabriel</b>", halaman web menampilkannya sebagai teks literal biasa dan tidak menjadikannya elemen HTML di DOM karena memakai textContent
 
 
-4. Penyimpanan lokal rusak -- harapan: Pesan kesalahan dan penanganan cadangan jelas -- hasil nyatanya: saat isi kunci "pswi.peserta.v1" diubah menjadi teks "bukan-json" lalu halaman dimuat ulang, blok catch menangkap kegagalan parsing dan menampilkan pesan "Data lokal bermasalah. Periksa atau atur ulang kunci latihan." dengan daftar cadangan kosong yang aman
+3. Keyboard -- harapan: Interaksi lengkap -- hasil nyatanya: saat diuji hanya memakai tombol Tab, Shift+Tab, dan Enter tanpa mouse, seluruh kotak input dan tombol aksi dapat dijangkau dengan indikator fokus yang jelas dan berfungsi penuh
+
+
+4. Path hosting -- harapan: Tidak 404 bila deploy -- hasil nyatanya: seluruh pemanggilan file CSS dan JavaScript sudah memakai path relatif dengan penulisan huruf kecil yang konsisten sesuai nama file asli sehingga tidak memicu error 404 saat dijalankan di server hosting
 
 
 
 Format laporan:
 
 Kasus normal :
-Tindakan: Saya menambahkan peserta baru melalui formulir, mengubah salah satu nama peserta memakai fungsi ubahNama(id, nama), menghapus satu peserta lain, dan memuat ulang halaman pada setiap langkah sambil memeriksa bagian Application di alat pengembang peramban
-Hasil Aktual: Seluruh operasi tambah, baca, ubah, dan hapus tersimpan otomatis ke kunci "pswi.peserta.v1" di localStorage dan tetap bertahan sesuai perubahan terakhir setelah halaman dimuat ulang
+Tindakan: Saya menjalankan web pada server lokal, menguji seluruh alur CRUD yaitu menambah peserta, mengedit nama, menghapus satu peserta, memuat ulang halaman, serta menjalankan audit Lighthouse dan navigasi keyboard
+Hasil Aktual: Semua operasi CRUD berjalan lancar, perubahan data tersimpan dan pulih dari localStorage dengan benar, navigasi keyboard berfungsi pada semua elemen interaktif, dan skor audit kualitas tampil dengan kondisi pengukuran yang jelas
 Bukti dan status: Berhasil 
 
 Kasus batasan
-Tindakan: Menguji pemulihan ketika kunci "pswi.peserta.v1" belum ada sama sekali pada web, menguji penambahan peserta dengan nama yang sangat panjang, menguji perubahan nama dengan input berisi spasi saja lewat ubahNama(1, "   "), serta menguji pembukaan halaman pada dua tab peramban secara bersamaan
-Hasil aktual: Ketika kunci belum ada maka daftar dimulai dalam keadaan kosong tanpa pesan kesalahan, nama yang sangat panjang tetap tersimpan dan tampil utuh sebagai teks biasa, input spasi saja ditolak oleh pemeriksaan nama.trim() dan mengembalikan nilai false tanpa merusak data lama, serta perubahan di satu tab tidak otomatis muncul di tab lain sebelum dimuat ulang
+Tindakan: Menguji input form dengan karakter spasi saja, memasukkan nama yang sangat panjang, memasukkan teks mirip tag HTML yaitu "<b>Rina</b>", menghapus semua peserta hingga array kosong, serta menguji tombol reset data latihan
+Hasil aktual: Input berisi spasi saja ditolak oleh validasi trim(), nama panjang dan teks "<b>Rina</b>" tampil aman sebagai teks literal tanpa merusak tampilan web, saat array kosong daftar bersih dengan pesan status yang sesuai, dan tombol reset hanya menghapus kunci latihan tanpa mengganggu data lain
 Bukti dan status: Berhasil 
 
 Kasus gagal:
-Tindakan: Sengaja mengisi kunci "pswi.peserta.v1" dengan teks "bukan-json", mengubah isi larik di penyimpanan lokal menjadi objek tunggal, mengisi id peserta dengan angka negatif, serta mencoba menyalin potongan kode modul yang kurang tanda titik tiga pada Math.max(0, .peserta.map(p => p.id)) dan deklarasi variabel berikutnya dua kali
-Hasil aktual: Isi "bukan-json" dan id negatif berhasil terdeteksi oleh blok try dan catch sehingga menampilkan pesan "Data lokal bermasalah. Periksa atau atur ulang kunci latihan.", sedangkan kode pada .peserta.map memicu SyntaxError dan deklarasi 2 kali variabel berikutnya memicu kesalahan penamaan sebelum keduanya diperbaiki dan diuji ulang
+Tindakan: Sengaja merusak isi localStorage dengan teks bukan JSON, mencoba menyalin potongan kode lampiran modul yang kurang tanda sama dengan pada deklarasi variabel dan kurang tanda kutip pembuka pada li.append, serta menguji pemanggilan file dengan huruf kapital yang tidak cocok pada path
+Hasil aktual: Data storage yang rusak berhasil terdeteksi oleh blok try dan catch sehingga memunculkan pesan peringatan tanpa menimpa data lama, potongan kode modul yang kurang tanda sama dengan dan tanda kutip memicu SyntaxError di console devtool sebelum diperbaiki, dan nama file dengan huruf besar kecil yang salah memicu error 404 di tab Network sebelum disamakan kembali dan diuji ulang
 Bukti dan status: Gagal
 
-Milestone: Saya sudah bisa menyimpan dan memulihkan data daftar peserta menggunakan localStorage dan tipe data hasil JSON.parse(raw) di dalam blok try dan catch, menjaga urutan nomor peserta setelah pemulihan data, membuat fungsi perubahan nama peserta berdasarkan nomor peserta, serta menangani kerusakan data lokal dengan penghapusan kunci secara terarah.
-backlog:tangkapan layar hasil audit aksesibilitas dan performa.
-buglog: pada kode localStorage.setItem berada di luar kurawal fungsi simpan() sehingga harus dipindahkan ke dalam badan fungsi, kemudian pemanggilan render() langsung menimpa pesan kesalahan dari blok catch sehingga fungsi render() perlu diatur agar tidak menghapus pesan peringatan saat terjadi kerusakan data, dan sebelum peserta.map serta terdapat deklarasi let berikutnya dua kali yang memicu SyntaxError.
+Milestone: Saya sudah bisa melakukan regresi fitur CRUD menggunakan breakpoint debugger di devtool, memastikan keamanan tampilan teks dan aksesibilitas navigasi keyboard pada web, mengukur kualitas web memakai Lighthouse dengan catatan kondisi yang jelas, serta menyiapkan struktur file statis yang siap untuk deployment
+backlog: persiapan proyek minggu 13
+buglog: Pada potongan kode lampiran modul halaman 12 sampai 15 terdapat beberapa tanda sama dengan yang hilang saat deklarasi variabel, tanda tambah yang hilang pada perhitungan variabel berikutnya, serta kurang tanda kutip pembuka pada baris li.append sehingga harus diperbaiki agar tidak memicu SyntaxError saat dijalankan di browser.
